@@ -2,6 +2,7 @@
 <style>*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:auto;padding:16px;background:#0f172a;color:#f1f5f9;max-width:560px}
 input,button{width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;margin:6px 0}input{background:#1e293b;color:#fff}
 button{background:#3b82f6;color:#fff;font-weight:600}.o{background:#1e293b;text-align:left}.o.sel{background:#16a34a}
+.act{background:#475569;margin-top:14px}.act.nx{background:#3b82f6}
 .bar{height:8px;background:#334155;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#facc15}
 h2{line-height:1.3}.c{text-align:center;margin-top:60px}</style></head><body>
 <div id="j"><h1>DevOps Quiz</h1><input id="n" placeholder="Your name"><input id="r" placeholder="Registration number"><button onclick="join()">Join</button><p id="e" style="color:#f87171"></p></div>
@@ -26,14 +27,18 @@ function dial(){if(!peer||peer.destroyed||!peer.id)return;
  conn.on('close',()=>setTimeout(dial,1500));conn.on('error',()=>setTimeout(dial,1500))}
 function draw(d){const g=$('g');
  if(d.status==='lobby'){cur=-2;g.innerHTML='<div class="c"><h2>You are in! ✅</h2><p>Waiting for the teacher to start…</p></div>';return}
- if(d.status==='finished'){cur=-2;g.innerHTML='<div class="c"><h1>Quiz finished 🎉</h1><h2>Your score: '+d.score+' / '+d.total+'</h2></div>';return}
- if(d.i!==cur){cur=d.i;sel=-1;g.innerHTML='<p>Question '+(d.i+1)+' of '+d.total+' · Score: <b id="s"></b></p><div class="bar"><i id="b"></i></div><h2 id="q"></h2><div id="os"></div><p id="t"></p>';
+ if(d.status==='finished'||d.done){cur=-2;g.innerHTML='<div class="c"><h1>You\'re done 🎉</h1><p>Watch the main screen for the results.</p></div>';return}
+ if(d.qi===undefined||d.qi<0)return;
+ if(d.qi!==cur){cur=d.qi;sel=-1;
+  g.innerHTML='<p>Question '+(d.qi+1)+' of '+d.total+'</p><div class="bar"><i id="b"></i></div><h2 id="q"></h2><div id="os"></div><p id="t"></p><button id="act" class="act" onclick="nextQ()"></button>';
   $('q').textContent=d.q.q;d.q.o.forEach((x,k)=>{const b=document.createElement('button');b.className='o';b.textContent=x;b.onclick=()=>pick(k);$('os').appendChild(b)})}
- if(d.a>=0)sel=d.a;paint();$('s').textContent=d.score;tick()}
-function paint(){[...$('os').children].forEach((b,k)=>b.className='o'+(k===sel?' sel':''))}
+ if(d.a>=0)sel=d.a;paint();tick()}
+function paint(){if(!$('os'))return;[...$('os').children].forEach((b,k)=>b.className='o'+(k===sel?' sel':''));
+ const a=$('act');a.textContent=sel>=0?'Next ▶':'Skip ⏭';a.className='act'+(sel>=0?' nx':'')}
 function tick(){if(!last||last.status!=='running'||!$('b'))return;
  const left=Math.max(0,last.left-(performance.now()-lt));$('b').style.width=(left/100)+'%';
- $('t').textContent=sel>=0?'Answer locked ✔ — wait for next question':'⏱ '+Math.ceil(left/1000)+'s'}
+ $('t').textContent=sel>=0?'Answer locked ✔':'⏱ '+Math.ceil(left/1000)+'s'}
 setInterval(tick,200);
-function pick(k){if(sel>=0||!conn||!conn.open)return;sel=k;paint();conn.send({t:'ans',reg,q:cur,a:k})}
+function pick(k){if(sel>=0||!conn||!conn.open)return;sel=k;paint();conn.send({t:'ans',q:cur,a:k})}
+function nextQ(){if(conn&&conn.open)conn.send({t:'next',q:cur})}
 </script></body></html>

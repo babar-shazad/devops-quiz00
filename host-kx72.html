@@ -1,0 +1,120 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quiz Host</title>
+<style>*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#f1f5f9;display:flex;height:100vh}
+#l{width:30%;padding:20px;text-align:center;background:#111c33;overflow:auto}#qr{background:#fff;padding:12px;display:inline-block;border-radius:12px;margin:8px;min-height:60px;color:#000}
+#r{flex:1;padding:20px;overflow:auto}button{padding:12px 20px;font-size:18px;border:0;border-radius:10px;background:#22c55e;color:#fff;margin:4px;cursor:pointer}
+.e{background:#f59e0b}.x{background:#ef4444}h1,h2{margin:6px 0}
+#stats{display:flex;gap:12px;margin-bottom:14px}.card{flex:1;background:#1e293b;border-radius:12px;padding:10px;text-align:center}.card b{display:block;font-size:34px;color:#38bdf8}.card span{color:#94a3b8;font-size:14px}
+#pod{display:flex;align-items:flex-end;justify-content:center;gap:14px;margin:6px 0 18px;min-height:150px}
+.pc{width:28%;max-width:240px;text-align:center;border-radius:12px 12px 0 0;padding:10px 6px;font-size:20px;display:flex;flex-direction:column;justify-content:space-between}
+.pc b{font-size:38px}.p1{background:#ca8a04;min-height:150px}.p2{background:#64748b;min-height:115px}.p3{background:#9a5b2b;min-height:90px}
+#bd{position:relative}.row{position:absolute;left:0;right:0;height:58px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#1e293b;border-radius:12px;transition:transform .6s,background .4s;font-size:22px}
+.row.flash{background:#166534}.rk{width:34px;color:#94a3b8}.nm{flex:0 0 34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr{flex:1;height:10px;background:#334155;border-radius:5px;overflow:hidden}.pr i{display:block;height:100%;width:0;background:#38bdf8;transition:width .4s}
+.sk{width:64px;font-size:18px}.row b{color:#facc15;width:50px;text-align:right}
+#ev{text-align:left;font-size:15px;color:#cbd5e1}#ev div{padding:5px 0;border-bottom:1px solid #1e293b}
+@media(max-width:800px){body{flex-direction:column;height:auto}#l{width:auto}}</style></head><body>
+<div id="l"><h1>Scan to join</h1><div id="qr">Connecting…</div><p id="u" style="word-break:break-all;font-size:12px;margin:2px"></p><h2 id="st"></h2>
+<button onclick="startQuiz()">▶ Start</button><button class="e" onclick="endQuiz()">■ End</button><button class="x" onclick="resetQuiz()">Reset</button>
+<h3 style="text-align:left">Live activity</h3><div id="ev"></div></div>
+<div id="r"><div id="stats"><div class="card"><b id="s1">0</b><span>Joined</span></div><div class="card"><b id="s2">0</b><span>Finished</span></div><div class="card"><b id="s3">0</b><span>Average score</span></div><div class="card"><b id="s4">–</b><span>Accuracy</span></div></div>
+<div id="pod"></div><div id="bd"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const T=10000,ROW=66,$=id=>document.getElementById(id);
+// [question, [options], correctIndex]
+const Q=[
+["Which command lists running Docker containers?",["docker ps","docker images","docker build","docker pull"],0],
+["Which Git command integrates another branch into the current branch?",["git fetch","git clone","git merge","git stash"],2],
+["What does CI stand for in CI/CD?",["Continuous Integration","Code Inspection","Container Isolation","Cloud Infrastructure"],0],
+["Which Dockerfile instruction sets the base image?",["RUN","FROM","CMD","COPY"],1],
+["What is the smallest deployable unit in Kubernetes?",["Node","Deployment","Pod","Service"],2],
+["Which Terraform command previews changes without applying them?",["terraform init","terraform plan","terraform destroy","terraform fmt"],1],
+["Which of these is an Infrastructure as Code tool?",["Grafana","Nagios","Jenkins","Terraform"],3],
+["What is Jenkins' default web port?",["80","3000","8080","5000"],2],
+["Ansible playbooks are written in which format?",["XML","YAML","INI only","Java"],1],
+["Which command scales a Kubernetes deployment?",["kubectl scale deployment","kubectl grow pod","kubectl resize node","kubectl expand svc"],0],
+["Blue-green deployment means:",["Deploying only at night","Two identical environments with traffic switched between them","Deploying to 5% of users","Rolling back all code"],1],
+["Which command shows commit history in Git?",["git status","git diff","git log","git show-branch -x"],2],
+["Prometheus is mainly used for:",["Building images","Monitoring and alerting","Provisioning VMs","Source control"],1],
+["Why are Docker volumes used?",["To speed up CPU","To persist data beyond a container's life","To encrypt images","To expose ports"],1],
+["Which Kubernetes object gives pods a stable IP/DNS name?",["ConfigMap","Secret","Namespace","Service"],3],
+["Which statement about Ansible is true?",["It requires an agent on every node","It is agentless and typically uses SSH","It only runs on Windows","It needs a master database"],1],
+["A Jenkinsfile is used to define:",["Container networking","Pipeline as code","Cloud billing","Git hooks only"],1],
+["What does git rebase do compared to merge?",["Deletes the branch","Replays commits onto a new base, rewriting history","Pushes to remote","Creates a tag"],1],
+["Docker Compose is used to:",["Define and run multi-container apps via YAML","Monitor clusters","Scan code for bugs","Create VMs"],0],
+["A canary release:",["Deploys to everyone at once","Rolls out gradually to a small subset of users first","Needs no monitoring","Only works on-premises"],1],
+["Which is one of the DORA metrics?",["Lines of code","Number of developers","Deployment frequency","Server RAM"],2],
+["Kubernetes ConfigMap is meant to store:",["Passwords","Non-confidential configuration data","Container images","Persistent disks"],1],
+["What is the purpose of the Terraform state file?",["Store source code","Map configuration to real-world resources","Hold SSH keys","Cache Docker layers"],1],
+["In a Dockerfile, each instruction typically:",["Creates a cached image layer","Starts a new container","Deletes previous layers","Opens a port"],0],
+["Which command shows a pod's logs?",["kubectl describe node","kubectl get logs","kubectl logs <pod>","kubectl show <pod>"],2],
+["Which Kubernetes probe failure causes the container to be restarted?",["Readiness probe","Liveness probe","Startup gate","Ingress probe"],1],
+["'Shift-left' in DevOps means:",["Moving servers to another region","Doing testing and security earlier in the lifecycle","Deploying less often","Merging ops and finance"],1],
+["Which stack is commonly used for centralized log aggregation?",["ELK (Elasticsearch, Logstash, Kibana)","LAMP","MEAN","JUnit"],0],
+["Idempotency in configuration management means:",["Running it repeatedly gives the same end state","It runs only once ever","It needs manual approval","It encrypts all data"],0],
+["Which command undoes the last commit but keeps changes staged?",["git reset --hard HEAD~1","git reset --soft HEAD~1","git revert --abort","git clean -fd"],1]
+];
+let S;try{S=JSON.parse(localStorage.dqS2)}catch(e){}
+S=S&&S.players?S:{status:'lobby',players:{},ev:[]};
+const conns={},now=()=>Date.now(),clean=s=>String(s||'').trim().slice(0,40);
+const save=()=>{try{localStorage.dqS2=JSON.stringify(S)}catch(e){}};
+function ev(t){S.ev.unshift(t);S.ev.length=Math.min(S.ev.length,8)}
+function startQuiz(){if(S.status!=='lobby')return;S.status='running';for(const r in S.players){const p=S.players[r];p.qi=0;p.qt=now()}ev('🚀 Quiz started!');save()}
+function endQuiz(){if(S.status==='running'){S.status='finished';ev('🏁 Quiz ended');save()}}
+function resetQuiz(){if(!confirm('Clear all students and scores?'))return;S={status:'lobby',players:{},ev:[]};save();for(const r in conns){conns[r].close();delete conns[r]}}
+function adv(p){p.qi++;p.qt=now();if(p.qi>=Q.length){p.done=true;ev('🏁 '+p.name+' finished all questions')}}
+setInterval(()=>{if(S.status!=='running')return;let ch=false;
+ for(const r in S.players){const p=S.players[r];if(!p.done&&p.qi>=0&&now()-p.qt>=T){adv(p);ch=true}}if(ch)save()},200);
+
+function view(reg){const p=S.players[reg];if(!p)return{status:S.status};
+ const v={status:S.status,total:Q.length,done:!!p.done,qi:p.qi,a:p.ans[p.qi]??-1,left:S.status==='running'&&!p.done?Math.max(0,T-(now()-p.qt)):0};
+ if(S.status==='running'&&!p.done&&p.qi>=0)v.q={q:Q[p.qi][0],o:Q[p.qi][1]};return v}  // no score, no answer key
+const push=c=>{if(c&&c.open&&c.reg)c.send(view(c.reg))};
+function onMsg(c,m){if(!m)return;
+ if(m.t==='join'){const reg=clean(m.reg),name=clean(m.name);if(!reg||!name)return;
+  let p=S.players[reg];
+  if(p)p.name=name;else{p=S.players[reg]={name,reg,score:0,streak:0,ans:{},qi:-1,qt:0,done:false};ev('👋 '+name+' joined')}
+  if(S.status==='running'&&p.qi<0){p.qi=0;p.qt=now()}
+  c.reg=reg;conns[reg]=c;save()}
+ else{const p=S.players[c.reg];if(!p||S.status!=='running'||p.done||m.q!==p.qi)return;
+  if(m.t==='ans'&&p.ans[p.qi]===undefined&&now()-p.qt<=T+600){p.ans[p.qi]=m.a;
+   if(m.a===Q[p.qi][2]){p.score++;p.streak++;ev('✅ '+p.name+' got Q'+(p.qi+1)+' right'+(p.streak>=3?' 🔥 '+p.streak+' in a row':''))}else p.streak=0;save()}
+  else if(m.t==='next'){adv(p);save()}}
+ push(c)}
+setInterval(()=>{for(const r in conns)push(conns[r])},400);
+
+const rows={},seen={};
+function render(){
+ const ps=Object.values(S.players).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+ const tot=ps.reduce((s,p)=>s+Object.keys(p.ans).length,0),sc=ps.reduce((s,p)=>s+p.score,0);
+ $('st').textContent={lobby:'⏳ Waiting to start',running:'🔴 Quiz is live',finished:'🏁 Quiz ended'}[S.status];
+ $('s1').textContent=ps.length;$('s2').textContent=ps.filter(p=>p.done).length;
+ $('s3').textContent=ps.length?(sc/ps.length).toFixed(1):'0';$('s4').textContent=tot?Math.round(100*sc/tot)+'%':'–';
+ const pd=$('pod');pd.innerHTML='';
+ [1,0,2].forEach(k=>{const p=ps[k];if(!p)return;const d=document.createElement('div');d.className='pc p'+(k+1);
+  const a=document.createElement('div'),b=document.createElement('b');a.textContent=['🥇','🥈','🥉'][k]+' '+p.name;b.textContent=p.score;d.append(a,b);pd.appendChild(d)});
+ const bd=$('bd');bd.style.height=ps.length*ROW+'px';
+ for(const r in rows)if(!S.players[r]){rows[r].remove();delete rows[r];delete seen[r]}
+ ps.forEach((p,k)=>{let r=rows[p.reg];
+  if(!r){r=rows[p.reg]=document.createElement('div');r.className='row';r.innerHTML='<span class="rk"></span><span class="nm"></span><span class="pr"><i></i></span><span class="sk"></span><b></b>';bd.appendChild(r)}
+  r.style.transform='translateY('+k*ROW+'px)';
+  r.querySelector('.rk').textContent=k+1;r.querySelector('.nm').textContent=p.name+' ('+p.reg+')';
+  r.querySelector('.pr i').style.width=(p.done?100:100*Math.max(0,p.qi)/Q.length)+'%';
+  r.querySelector('.sk').textContent=p.streak>=3?'🔥'+p.streak:'';r.querySelector('b').textContent=p.score;
+  if(seen[p.reg]!==undefined&&p.score>seen[p.reg]){r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),900)}
+  seen[p.reg]=p.score});
+ const e=$('ev');e.innerHTML='';S.ev.forEach(t=>{const d=document.createElement('div');d.textContent=t;e.appendChild(d)})}
+setInterval(render,400);render();
+
+let id=localStorage.dqid||('dq'+Math.random().toString(36).slice(2,8)),tries=0;
+function boot(){const p=new Peer(id);
+ p.on('open',()=>{localStorage.dqid=id;
+  const url=new URL('./?h='+id,location.href).href;
+  $('qr').innerHTML='';new QRCode($('qr'),{text:url,width:240,height:240});$('u').textContent=url});
+ p.on('disconnected',()=>p.reconnect());
+ p.on('connection',c=>{c.on('data',m=>onMsg(c,m));c.on('close',()=>{if(c.reg&&conns[c.reg]===c)delete conns[c.reg]})});
+ p.on('error',e=>{if(e.type==='unavailable-id'){tries++;p.destroy();if(tries>3)id='dq'+Math.random().toString(36).slice(2,8);setTimeout(boot,3000)}
+  else $('qr').textContent='Connection problem: '+e.type})}
+boot();
+</script></body></html>
