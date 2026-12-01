@@ -17,9 +17,10 @@ function join(){nm=$('n').value.trim();reg=$('r').value.trim();
  if(!nm||!reg){$('e').textContent='Enter name and registration number';return}
  localStorage.nm=nm;localStorage.reg=reg;$('j').style.display='none';$('g').style.display='block';
  $('g').innerHTML='<div class="c"><h2>Connecting…</h2></div>';
- peer=new Peer();peer.on('open',dial);
+ mk()}
+function mk(){peer=new Peer();peer.on('open',dial);
  peer.on('disconnected',()=>peer.reconnect());
- peer.on('error',()=>setTimeout(dial,2000))}
+ peer.on('error',e=>{if(!peer.id||['network','server-error','socket-error','socket-closed'].includes(e.type)){try{peer.destroy()}catch(_){}setTimeout(mk,2500)}else setTimeout(dial,2000)})}
 function dial(){if(!peer||peer.destroyed||!peer.id)return;
  conn=peer.connect(hid,{reliable:true});
  conn.on('open',()=>conn.send({t:'join',name:nm,reg}));
