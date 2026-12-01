@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DevOps Quiz</title>
+<style>*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:auto;padding:16px;background:#0f172a;color:#f1f5f9;max-width:560px}
+input,button{width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;margin:6px 0}input{background:#1e293b;color:#fff}
+button{background:#3b82f6;color:#fff;font-weight:600}.o{background:#1e293b;text-align:left}.o.sel{background:#16a34a}
+.bar{height:8px;background:#334155;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#facc15}
+h2{line-height:1.3}.c{text-align:center;margin-top:60px}</style></head><body>
+<div id="j"><h1>DevOps Quiz</h1><input id="n" placeholder="Your name"><input id="r" placeholder="Registration number"><button onclick="join()">Join</button><p id="e" style="color:#f87171"></p></div>
+<div id="g" style="display:none"></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),hid=new URLSearchParams(location.search).get('h');
+let peer,conn,reg='',nm='',cur=-2,sel=-1,last=null,lt=0;
+if(!hid)$('j').innerHTML='<div class="c"><h2>Scan the QR code shown on the teacher\'s screen.</h2></div>';
+else if(localStorage.reg){$('n').value=localStorage.nm||'';$('r').value=localStorage.reg;join()}
+function join(){nm=$('n').value.trim();reg=$('r').value.trim();
+ if(!nm||!reg){$('e').textContent='Enter name and registration number';return}
+ localStorage.nm=nm;localStorage.reg=reg;$('j').style.display='none';$('g').style.display='block';
+ $('g').innerHTML='<div class="c"><h2>Connecting…</h2></div>';
+ peer=new Peer();peer.on('open',dial);
+ peer.on('disconnected',()=>peer.reconnect());
+ peer.on('error',()=>setTimeout(dial,2000))}
+function dial(){if(!peer||peer.destroyed||!peer.id)return;
+ conn=peer.connect(hid,{reliable:true});
+ conn.on('open',()=>conn.send({t:'join',name:nm,reg}));
+ conn.on('data',d=>{last=d;lt=performance.now();draw(d)});
+ conn.on('close',()=>setTimeout(dial,1500));conn.on('error',()=>setTimeout(dial,1500))}
+function draw(d){const g=$('g');
+ if(d.status==='lobby'){cur=-2;g.innerHTML='<div class="c"><h2>You are in! ✅</h2><p>Waiting for the teacher to start…</p></div>';return}
+ if(d.status==='finished'){cur=-2;g.innerHTML='<div class="c"><h1>Quiz finished 🎉</h1><h2>Your score: '+d.score+' / '+d.total+'</h2></div>';return}
+ if(d.i!==cur){cur=d.i;sel=-1;g.innerHTML='<p>Question '+(d.i+1)+' of '+d.total+' · Score: <b id="s"></b></p><div class="bar"><i id="b"></i></div><h2 id="q"></h2><div id="os"></div><p id="t"></p>';
+  $('q').textContent=d.q.q;d.q.o.forEach((x,k)=>{const b=document.createElement('button');b.className='o';b.textContent=x;b.onclick=()=>pick(k);$('os').appendChild(b)})}
+ if(d.a>=0)sel=d.a;paint();$('s').textContent=d.score;tick()}
+function paint(){[...$('os').children].forEach((b,k)=>b.className='o'+(k===sel?' sel':''))}
+function tick(){if(!last||last.status!=='running'||!$('b'))return;
+ const left=Math.max(0,last.left-(performance.now()-lt));$('b').style.width=(left/100)+'%';
+ $('t').textContent=sel>=0?'Answer locked ✔ — wait for next question':'⏱ '+Math.ceil(left/1000)+'s'}
+setInterval(tick,200);
+function pick(k){if(sel>=0||!conn||!conn.open)return;sel=k;paint();conn.send({t:'ans',reg,q:cur,a:k})}
+</script></body></html>

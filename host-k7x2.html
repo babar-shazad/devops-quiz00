@@ -1,0 +1,89 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quiz Host</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#f1f5f9;display:flex;height:100vh}
+#l{width:36%;padding:24px;text-align:center;background:#111c33}#qr{background:#fff;padding:14px;display:inline-block;border-radius:12px;margin:12px;min-height:60px}
+#r{flex:1;padding:24px;overflow:auto}button{padding:14px 28px;font-size:20px;border:0;border-radius:10px;background:#22c55e;color:#fff;margin:4px;cursor:pointer}
+.x{background:#ef4444}.row{display:flex;justify-content:space-between;font-size:26px;padding:10px 16px;margin:6px 0;background:#1e293b;border-radius:10px}
+.row b{color:#facc15}.bar{height:10px;background:#334155;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:#facc15}
+@media(max-width:800px){body{flex-direction:column;height:auto}#l{width:auto}}</style></head><body>
+<div id="l"><h1>Scan to join</h1><div id="qr">Connecting…</div><p id="u" style="word-break:break-all;font-size:13px"></p><h2 id="st"></h2><div class="bar"><i id="b" style="width:0"></i></div><br>
+<button onclick="startQuiz()">▶ Start</button><button class="x" onclick="resetQuiz()">Reset</button></div>
+<div id="r"><h1>🏆 Live Scoreboard (<span id="n">0</span> students)</h1><div id="bd"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const T=10000,$=id=>document.getElementById(id);
+// [question, [options], correctIndex]
+const Q=[
+["Which command lists running Docker containers?",["docker ps","docker images","docker build","docker pull"],0],
+["Which Git command integrates another branch into the current branch?",["git fetch","git clone","git merge","git stash"],2],
+["What does CI stand for in CI/CD?",["Continuous Integration","Code Inspection","Container Isolation","Cloud Infrastructure"],0],
+["Which Dockerfile instruction sets the base image?",["RUN","FROM","CMD","COPY"],1],
+["What is the smallest deployable unit in Kubernetes?",["Node","Deployment","Pod","Service"],2],
+["Which Terraform command previews changes without applying them?",["terraform init","terraform plan","terraform destroy","terraform fmt"],1],
+["Which of these is an Infrastructure as Code tool?",["Grafana","Nagios","Jenkins","Terraform"],3],
+["What is Jenkins' default web port?",["80","3000","8080","5000"],2],
+["Ansible playbooks are written in which format?",["XML","YAML","INI only","Java"],1],
+["Which command scales a Kubernetes deployment?",["kubectl scale deployment","kubectl grow pod","kubectl resize node","kubectl expand svc"],0],
+["Blue-green deployment means:",["Deploying only at night","Two identical environments with traffic switched between them","Deploying to 5% of users","Rolling back all code"],1],
+["Which command shows commit history in Git?",["git status","git diff","git log","git show-branch -x"],2],
+["Prometheus is mainly used for:",["Building images","Monitoring and alerting","Provisioning VMs","Source control"],1],
+["Why are Docker volumes used?",["To speed up CPU","To persist data beyond a container's life","To encrypt images","To expose ports"],1],
+["Which Kubernetes object gives pods a stable IP/DNS name?",["ConfigMap","Secret","Namespace","Service"],3],
+["Which statement about Ansible is true?",["It requires an agent on every node","It is agentless and typically uses SSH","It only runs on Windows","It needs a master database"],1],
+["A Jenkinsfile is used to define:",["Container networking","Pipeline as code","Cloud billing","Git hooks only"],1],
+["What does git rebase do compared to merge?",["Deletes the branch","Replays commits onto a new base, rewriting history","Pushes to remote","Creates a tag"],1],
+["Docker Compose is used to:",["Define and run multi-container apps via YAML","Monitor clusters","Scan code for bugs","Create VMs"],0],
+["A canary release:",["Deploys to everyone at once","Rolls out gradually to a small subset of users first","Needs no monitoring","Only works on-premises"],1],
+["Which is one of the DORA metrics?",["Lines of code","Number of developers","Deployment frequency","Server RAM"],2],
+["Kubernetes ConfigMap is meant to store:",["Passwords","Non-confidential configuration data","Container images","Persistent disks"],1],
+["What is the purpose of the Terraform state file?",["Store source code","Map configuration to real-world resources","Hold SSH keys","Cache Docker layers"],1],
+["In a Dockerfile, each instruction typically:",["Creates a cached image layer","Starts a new container","Deletes previous layers","Opens a port"],0],
+["Which command shows a pod's logs?",["kubectl describe node","kubectl get logs","kubectl logs <pod>","kubectl show <pod>"],2],
+["Which Kubernetes probe failure causes the container to be restarted?",["Readiness probe","Liveness probe","Startup gate","Ingress probe"],1],
+["'Shift-left' in DevOps means:",["Moving servers to another region","Doing testing and security earlier in the lifecycle","Deploying less often","Merging ops and finance"],1],
+["Which stack is commonly used for centralized log aggregation?",["ELK (Elasticsearch, Logstash, Kibana)","LAMP","MEAN","JUnit"],0],
+["Idempotency in configuration management means:",["Running it repeatedly gives the same end state","It runs only once ever","It needs manual approval","It encrypts all data"],0],
+["Which command undoes the last commit but keeps changes staged?",["git reset --hard HEAD~1","git reset --soft HEAD~1","git revert --abort","git clean -fd"],1]
+];
+let S;try{S=JSON.parse(localStorage.dqS)}catch(e){}
+S=S&&S.players?S:{status:'lobby',i:-1,t:0,players:{}};
+const conns={};
+const save=()=>{try{localStorage.dqS=JSON.stringify(S)}catch(e){}};
+const left=()=>S.status==='running'?Math.max(0,T-(Date.now()-S.t)):0;
+const clean=s=>String(s||'').trim().slice(0,40);
+function startQuiz(){if(S.status==='lobby'){S.status='running';S.i=0;S.t=Date.now();save()}}
+function resetQuiz(){if(!confirm('Clear all students and scores?'))return;S={status:'lobby',i:-1,t:0,players:{}};save();for(const r in conns)conns[r].close();for(const r in conns)delete conns[r]}
+setInterval(()=>{if(S.status==='running'&&Date.now()-S.t>=T){S.i++;S.t=Date.now();if(S.i>=Q.length)S.status='finished';save()}},200);
+
+function view(reg){const me=S.players[reg]||{score:0,ans:{}};
+ const v={status:S.status,i:S.i,total:Q.length,left:left(),score:me.score,a:me.ans[S.i]??-1};
+ if(S.status==='running')v.q={q:Q[S.i][0],o:Q[S.i][1]};return v}
+function onMsg(c,m){if(!m)return;
+ if(m.t==='join'){const reg=clean(m.reg),name=clean(m.name);if(!reg||!name)return;
+  const p=S.players[reg];S.players[reg]=p?Object.assign(p,{name}):{name,reg,score:0,ans:{}};
+  c.reg=reg;conns[reg]=c;save();if(c.open)c.send(view(reg))}
+ else if(m.t==='ans'){const me=S.players[clean(m.reg)];
+  if(me&&S.status==='running'&&m.q===S.i&&me.ans[S.i]===undefined&&Date.now()-S.t<=T+600){
+   me.ans[S.i]=m.a;if(m.a===Q[S.i][2])me.score++;save()}}}
+setInterval(()=>{for(const r in conns){const c=conns[r];if(c.open)c.send(view(r))}},400);
+
+function render(){const ps=Object.values(S.players).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+ $('n').textContent=ps.length;
+ $('st').textContent=S.status==='lobby'?'Waiting to start':S.status==='finished'?'Finished!':'Question '+(S.i+1)+' / '+Q.length+'  ⏱ '+Math.ceil(left()/1000)+'s';
+ $('b').style.width=(left()/100)+'%';
+ const bd=$('bd');bd.innerHTML='';
+ ps.forEach((p,k)=>{const r=document.createElement('div');r.className='row';const a=document.createElement('span'),s=document.createElement('b');
+  a.textContent=(S.status==='finished'&&k<3?['🥇 ','🥈 ','🥉 '][k]:(k+1)+'. ')+p.name+' ('+p.reg+')';s.textContent=p.score;r.append(a,s);bd.appendChild(r)})}
+setInterval(render,400);render();
+
+let id=localStorage.dqid||('dq'+Math.random().toString(36).slice(2,8)),tries=0;
+function boot(){const p=new Peer(id);
+ p.on('open',()=>{localStorage.dqid=id;
+  const url=new URL('./?h='+id,location.href).href.replace(/host\.html/,'');
+  $('qr').innerHTML='';new QRCode($('qr'),{text:url,width:260,height:260});$('u').textContent=url});
+ p.on('disconnected',()=>p.reconnect());
+ p.on('connection',c=>{c.on('data',m=>onMsg(c,m));c.on('close',()=>{if(c.reg&&conns[c.reg]===c)delete conns[c.reg]})});
+ p.on('error',e=>{if(e.type==='unavailable-id'){tries++;p.destroy();if(tries>3)id='dq'+Math.random().toString(36).slice(2,8);setTimeout(boot,3000)}
+  else $('qr').textContent='Connection problem: '+e.type})}
+boot();
+</script></body></html>
