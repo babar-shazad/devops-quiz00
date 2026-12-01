@@ -115,6 +115,6 @@ function boot(){const p=new Peer(id);
  p.on('disconnected',()=>p.reconnect());
  p.on('connection',c=>{c.on('data',m=>onMsg(c,m));c.on('close',()=>{if(c.reg&&conns[c.reg]===c)delete conns[c.reg]})});
  p.on('error',e=>{if(e.type==='unavailable-id'){tries++;p.destroy();if(tries>3)id='dq'+Math.random().toString(36).slice(2,8);setTimeout(boot,3000)}
-  else $('qr').textContent='Connection problem: '+e.type})}
+  else{$('qr').textContent='Connection problem ('+e.type+') – retrying…';try{p.destroy()}catch(_){}setTimeout(boot,3000)}})}
 boot();
 </script></body></html>
